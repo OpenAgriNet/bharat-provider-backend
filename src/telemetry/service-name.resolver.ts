@@ -352,9 +352,67 @@ export function resolveRouteName(
   return 'unknown';
 }
 
-export function resolveExternalServiceName(url?: string): string {
+function agristackServiceFromPayload(requestPayload?: unknown): string | null {
+  const body = (
+    requestPayload &&
+    typeof requestPayload === 'object' &&
+    'body' in (requestPayload as Record<string, unknown>)
+  )
+    ? (requestPayload as { body?: unknown }).body
+    : requestPayload;
+  if (!body || typeof body !== 'object') return null;
+
+  const serviceId = String(
+    (body as any)?.message?.seek_request?.service_id ?? '',
+  ).trim();
+  if (!serviceId) return null;
+
+  switch (serviceId) {
+    case '5cbfc880-ee43-45b4-993d-972f44fe5684':
+      return 'agristack_category_a';
+    case '69ade724-4c1e-4d7e-b2df-176b1cc7ef1b':
+      return 'agristack_category_b';
+    case '91cb6b4d-d986-416a-bcb2-4b1201602909':
+      return 'agristack_category_c';
+    default:
+      return 'agristack_status';
+  }
+}
+
+export function resolveExternalServiceName(
+  url?: string,
+  requestPayload?: unknown,
+): string {
   if (!url) return 'external';
   const normalized = url.toLowerCase();
+
+  if (normalized.includes('/nm/token')) return 'agristack_token';
+  if (normalized.includes('/gateway/seek')) {
+    return agristackServiceFromPayload(requestPayload) || 'agristack_status';
+  }
+
+  if (normalized.includes('/auth/send-otp')) return 'khc_send_otp';
+  if (normalized.includes('/auth/verify-otp')) return 'khc_verify_otp';
+  if (normalized.includes('/v1/state/grievances/check-status')) {
+    return 'khc_check_status_send_otp';
+  }
+  if (normalized.includes('/v1/state/grievances/verify-otp')) {
+    return 'khc_check_status_verify_otp';
+  }
+  if (normalized.includes('/v1/state/grievances')) return 'khc_register_grievance';
+
+  if (normalized.includes('/authenticate/user/loginbyfarmerid')) return 'ffs_send_otp';
+  if (normalized.includes('/authenticate/user/validateloginbyfarmerid')) return 'ffs_verify_otp';
+  if (normalized.includes('/common/getcurrentseasonandyear')) return 'ffs_get_context';
+  if (normalized.includes('/common/getcroplistbystate')) return 'ffs_get_context';
+  if (normalized.includes('/bharatvistar/applicantfetch')) return 'ffs_get_context';
+  if (normalized.includes('/applicant/land/crop/add')) return 'ffs_get_entitlement';
+  if (normalized.includes('/fertilizerrecommendation/getrecommendationsbygfrv4')) {
+    return 'ffs_get_entitlement';
+  }
+  if (normalized.includes('/product/getproductsbyavailability')) return 'ffs_get_entitlement';
+  if (normalized.includes('/retailer/getretailersbyproductavailabilityv4')) return 'ffs_find_shops';
+  if (normalized.includes('/bharatvistar/createmultiplebookingv2')) return 'ffs_create_booking';
 
   if (normalized.includes('hasura') || normalized.includes('/graphql')) {
     return 'hasura';
@@ -375,8 +433,8 @@ export function resolveExternalServiceName(url?: string): string {
     return 'smam';
   }
   if (normalized.includes('agriinfra')) return 'aif';
-  if (normalized.includes('agristack')) return 'agristack';
-  if (normalized.includes('/khc/')) return 'khc';
+  if (normalized.includes('agristack')) return 'agristack_status';
+  if (normalized.includes('/khc/')) return 'khc_grievance_tree';
 
   return 'external';
 }

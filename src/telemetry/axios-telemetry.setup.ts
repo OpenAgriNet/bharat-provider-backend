@@ -50,15 +50,14 @@ function logOutboundCall(
   const url = config.url ?? 'unknown';
   const method = (config.method ?? 'GET').toUpperCase();
   const useCaseName = ctx.context.service_name ?? 'unknown';
-  // Prefer explicit service name from URL host mapping (for apiService field)
-  const downstreamService = resolveExternalServiceName(url);
-
   // Actual payload sent to the external API (body and/or query params) —
   // NOT a Beckn envelope. Meta (method/url/service) already lives on networkApiDetails.
   const actualRequestPayload = buildActualExtApiRequestPayload({
     data: config.data,
     params: config.params,
   });
+  // Prefer explicit service name mapping from URL + request details.
+  const downstreamService = resolveExternalServiceName(url, actualRequestPayload);
 
   const responseBody = captureResponsePayload(data);
   // Empty payload on HTTP 200 is captured as 404 (not found / no data)
