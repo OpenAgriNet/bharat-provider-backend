@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import axios from 'axios';
 import { EmbeddingService } from '../scheme-qdrant/embedding.service';
 import { QdrantClientService } from '../scheme-qdrant/qdrant.client';
 import { AdvisoryStatus, LocationStatus, buildAdvisoryOnSearch } from './advisory-qdrant.catalog';
@@ -18,6 +19,7 @@ import {
 const FETCH_LIMIT = 40;
 const DEFAULT_TOP_K = 5;
 const MAX_TOP_K = 20;
+const REPORT_TIMEOUT_MS = 3000;
 
 /**
  * Advisory document search over Qdrant (category `knowledge-advisory`).
@@ -101,6 +103,8 @@ export class AdvisoryQdrantService {
       const finalLocationStatus = this.locationStatusOf(ranked, placeRequested(params));
       const hasLocationSpecific = ranked.some(isLocationSpecific);
       const daysMatched = ranked.some((hit) => daysInRange(hit, daysAfterSowing));
+      // Not awaited: usage reporting must never slow down or fail the farmer's answer.
+      void this.reportRetrievals(context.message_id || context.transaction_id, query, ranked);
       this.logger.log(
         `[advisory-qdrant] ← txn=${txn} hits=${hits.length} returned=${ranked.length} status=${status} location=${finalLocationStatus} daysMatched=${daysMatched} elapsedMs=${
           Date.now() - started
@@ -118,6 +122,33 @@ export class AdvisoryQdrantService {
       );
       // Detail stays in the server log; callers on the network only get a fixed message.
       return respond('error', [], 'Advisory search failed');
+    }
+  }
+
+  /**
+   * Tell docs-pipeline which advisory chunks answered this question (per-POP_ID usage metrics).
+   * Off unless DOCS_PIPELINE_URL is set; failures are only logged.
+   */
+  private async reportRetrievals(questionId: string | undefined, question: string, ranked: AdvisoryHit[]) {
+    const baseUrl = (process.env.DOCS_PIPELINE_URL || '').trim().replace(/\/$/, '');
+    if (!baseUrl || !ranked.length) return;
+    try {
+      await axios.post(
+        `${baseUrl}/advisory/retrievals`,
+        {
+          question_id: questionId,
+          question,
+          hits: ranked.map((hit) => ({
+            doc_id: hit.doc_id,
+            chunk_id: hit.chunk_id,
+            pop_id: hit.pop_id ?? null,
+            score: hit.score,
+          })),
+        },
+        { headers: { 'x-api-key': process.env.DOCS_PIPELINE_API_KEY || '' }, timeout: REPORT_TIMEOUT_MS },
+      );
+    } catch (err: any) {
+      this.logger.warn(`[advisory-qdrant] retrieval report failed question=${questionId ?? '-'} err=${err?.message || err}`);
     }
   }
 

@@ -69,6 +69,8 @@ $ npm run test:cov
 | `ADVISORY_QDRANT_COLLECTION_NAME` | `QDRANT_COLLECTION_NAME` | Collection holding advisory chunks (sandbox: `document-data`; production: the PROD collection). |
 | `ADVISORY_QDRANT_TOP_K` | `5` | Maximum advisory entries returned (best chunk per advisory entry). |
 | `ADVISORY_DEFAULT_SEASON` | _(empty)_ | Preferred season (for example `Rabi`), a soft ranking preference only: matching advisories rank first, others are still returned. When empty, the `season` search tag is used if sent; otherwise there is no season preference. |
+| `DOCS_PIPELINE_URL` | _(empty)_ | docs-pipeline API base URL. When set, every advisory answer is reported to `POST {url}/advisory/retrievals` (question + returned chunks with `pop_id`) for per-POP_ID usage metrics. Fire-and-forget; empty = off. |
+| `DOCS_PIPELINE_API_KEY` | _(empty)_ | docs-pipeline `WEBHOOK_API_KEY`, sent as `x-api-key` on that report. |
 
 Optional request parameters go in `message.intent.item.tags`, in a tag group with code `search_params` (the query stays in `item.descriptor.name`):
 
