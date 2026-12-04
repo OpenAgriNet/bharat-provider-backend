@@ -1,9 +1,5 @@
-import axios from 'axios';
 import { AdvisoryQdrantService } from './advisory-qdrant.service';
 import { AdvisoryHit } from './advisory-qdrant.util';
-
-jest.mock('axios');
-const post = axios.post as jest.Mock;
 
 function hit(overrides: Partial<AdvisoryHit>): AdvisoryHit {
   return {
@@ -71,8 +67,6 @@ describe('AdvisoryQdrantService', () => {
   beforeEach(() => {
     delete process.env.ADVISORY_QDRANT_TOP_K;
     delete process.env.ADVISORY_DEFAULT_SEASON;
-    delete process.env.DOCS_PIPELINE_URL;
-    post.mockReset().mockResolvedValue({ data: {} });
     embedding = { isConfigured: jest.fn().mockReturnValue(true), embedQuery: jest.fn().mockResolvedValue([0.1, 0.2]) };
     qdrant = { isConfigured: jest.fn().mockReturnValue(true), queryAdvisoryPoints: jest.fn().mockResolvedValue([]) };
     service = new AdvisoryQdrantService(embedding as any, qdrant as any);
@@ -291,46 +285,6 @@ describe('AdvisoryQdrantService', () => {
       const out = await service.search(body('aphids', [['crop', 'wheat']]));
       expect(ctx(out)['location-status']).toBe('not_requested');
       expect(ctx(out)['has-location-specific']).toBe('false');
-    });
-  });
-
-  describe('retrieval report to docs-pipeline', () => {
-    beforeEach(() => {
-      qdrant.queryAdvisoryPoints.mockResolvedValue([
-        hit({ chunk_id: 'a', score: 0.9 }),
-        hit({ chunk_id: 'p', score: 0.4, pop_id: null, doc_id: 'pdf-1' }),
-      ]);
-    });
-
-    it('posts the returned chunks with their pop_id when DOCS_PIPELINE_URL is set', async () => {
-      process.env.DOCS_PIPELINE_URL = 'http://docs-pipeline/';
-      process.env.DOCS_PIPELINE_API_KEY = 'k';
-      await service.search(body('aphids in wheat'));
-      expect(post).toHaveBeenCalledWith(
-        'http://docs-pipeline/advisory/retrievals',
-        {
-          question_id: 'm-1',
-          question: 'aphids in wheat',
-          hits: [
-            { doc_id: 'row-1', chunk_id: 'a', pop_id: 819, score: 0.9 },
-            { doc_id: 'pdf-1', chunk_id: 'p', pop_id: null, score: 0.4 },
-          ],
-        },
-        { headers: { 'x-api-key': 'k' }, timeout: 3000 },
-      );
-    });
-
-    it('does not report when DOCS_PIPELINE_URL is unset', async () => {
-      await service.search(body('aphids in wheat'));
-      expect(post).not.toHaveBeenCalled();
-    });
-
-    it('still answers when the report fails', async () => {
-      process.env.DOCS_PIPELINE_URL = 'http://docs-pipeline';
-      post.mockRejectedValue(new Error('down'));
-      const out = await service.search(body('aphids in wheat'));
-      expect(ctx(out).status).toBe('success');
-      expect(ids(out)).toEqual(['a', 'p']);
     });
   });
 });

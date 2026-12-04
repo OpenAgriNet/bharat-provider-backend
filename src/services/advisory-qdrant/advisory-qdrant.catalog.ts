@@ -83,6 +83,9 @@ export function buildAdvisoryOnSearch(options: BuildAdvisoryCatalogOptions) {
             tag('score', 'Score', score.toFixed(4)),
             tag('doc_id', 'Document ID', hit.doc_id),
             tag('chunk_id', 'Chunk ID', hit.chunk_id),
+            // ICAR advisory entry id and its publishing institute (empty for PDF advisories); the bot logs both.
+            tag('pop_id', 'POP ID', hit.pop_id == null ? '' : String(hit.pop_id)),
+            tag('provider_id', 'Provider ID', hit.institute || ''),
             tag('source', 'Source', source),
             tag('text', 'Text', text),
             tag('location-match', 'Location Match', hit.location_match ?? 'not_requested'),

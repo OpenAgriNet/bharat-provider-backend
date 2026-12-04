@@ -49,7 +49,7 @@ describe('buildAdvisoryOnSearch', () => {
     const tags = tagMap(item);
     expect(Object.keys(tags).sort()).toEqual(
       [
-        'chunk_id', 'crop', 'doc_id', 'score', 'section', 'source', 'text', 'title',
+        'chunk_id', 'crop', 'doc_id', 'pop_id', 'provider_id', 'score', 'section', 'source', 'text', 'title',
         'location-match', 'location-national', 'location-states', 'location-districts',
       ].sort(),
     );
@@ -60,6 +60,16 @@ describe('buildAdvisoryOnSearch', () => {
     expect(tags.doc_id).toBe('row-1');
     expect(tags.chunk_id).toBe('chunk-1');
     expect(tags.source).toBe('ICAR–DKMA, jak');
+    expect(tags.pop_id).toBe('819');
+    expect(tags.provider_id).toBe('ICAR–DKMA');
+  });
+
+  it('sends empty pop_id and provider_id for a PDF advisory chunk', () => {
+    const pdf = { ...HIT, pop_id: null, institute: '' };
+    const [item] = buildAdvisoryOnSearch({ context: CONTEXT, query: 'q', results: [pdf], status: 'success' })
+      .message.catalog.providers[0].items;
+    expect(tagMap(item).pop_id).toBe('');
+    expect(tagMap(item).provider_id).toBe('');
   });
 
   it('appends the Source line to the text', () => {
